@@ -67,7 +67,8 @@ type StorageConfig struct {
 }
 
 type LoggingConfig struct {
-	File string `toml:"file"`
+	Enabled bool   `toml:"enabled"`
+	File    string `toml:"file"`
 }
 
 type ConsoleConfig struct {
@@ -101,6 +102,10 @@ func Default() Config {
 			VocabularyPath: "vocabulary.bot",
 			NeglectedPath:  "neglected.bot",
 			LocalDictsDir:  "local_dicts",
+		},
+		Logging: LoggingConfig{
+			Enabled: false,
+			File:    "logs.bot",
 		},
 	}
 }
@@ -163,6 +168,7 @@ func (c *Config) applyEnvAndNormalize() {
 	if c.Storage.LocalDictsDir == "" {
 		c.Storage.LocalDictsDir = "local_dicts"
 	}
+	c.Logging.File = strings.TrimSpace(c.Logging.File)
 	if c.RateLimit.WindowSeconds <= 0 {
 		c.RateLimit.WindowSeconds = 60
 	}

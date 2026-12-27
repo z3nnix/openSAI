@@ -43,6 +43,33 @@ responses = ["hi"]
 	if !cfg.Discord.RegisterCommands {
 		t.Fatalf("expected discord.register_commands default true")
 	}
+	if cfg.Logging.Enabled || cfg.Logging.File != "logs.bot" {
+		t.Fatalf("unexpected default logging config: %+v", cfg.Logging)
+	}
+}
+
+func TestLoadLoggingToggle(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	content := `
+[console]
+enabled = true
+
+[logging]
+enabled = true
+file = "custom.log"
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if !cfg.Logging.Enabled || cfg.Logging.File != "custom.log" {
+		t.Fatalf("unexpected logging config: %+v", cfg.Logging)
+	}
 }
 
 func TestLoadEnvFallback(t *testing.T) {

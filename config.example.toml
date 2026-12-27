@@ -38,7 +38,8 @@ neglected_path = "neglected.bot"
 local_dicts_dir = "local_dicts"
 
 [logging]
-file = "" # Optional log file path, e.g. "logs.bot"
+enabled = false   # Set to true to also write logs to file
+file = "logs.bot"
 
 [console]
 enabled = false # Local stdin/stdout mode for testing without network tokens

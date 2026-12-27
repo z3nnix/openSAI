@@ -30,7 +30,7 @@ func main() {
 		log.Fatalf("config error: %v", err)
 	}
 
-	closeLog := setupLogging(cfg.Logging.File)
+	closeLog := setupLogging(cfg.Logging)
 	defer closeLog()
 
 	startTime := time.Now()
@@ -131,13 +131,13 @@ func buildAdapters(cfg config.Config) ([]transport.Adapter, error) {
 	return adapters, nil
 }
 
-func setupLogging(logFile string) func() {
-	if logFile == "" {
+func setupLogging(cfg config.LoggingConfig) func() {
+	if !cfg.Enabled || cfg.File == "" {
 		return func() {}
 	}
-	f, err := os.OpenFile(logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(cfg.File, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
-		log.Printf("cannot open log file %q: %v (using stdout only)", logFile, err)
+		log.Printf("cannot open log file %q: %v (using stdout only)", cfg.File, err)
 		return func() {}
 	}
 	log.SetOutput(io.MultiWriter(os.Stderr, f))

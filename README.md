@@ -22,12 +22,13 @@ cp config.example.toml config.toml
 ```
 
 All settings live in `config.toml`:
-- `[tokens]`: set `telegram`, `discord`, or **both** to run multiple platforms simultaneously. Empty fields fall back to `TELEGRAM_TOKEN` and `DISCORD_TOKEN` environment variables.
+- `[tokens]`: set `telegram`, `discord`, or ``both`` to run multiple platforms simultaneously. Empty fields fall back to `TELEGRAM_TOKEN` and `DISCORD_TOKEN` environment variables.
 - `[bot]`: description (`info`), response engine (`stupidV1` or `embeddingsV1`), command prefix, trigger `names`, and `responses`.
 - `[behavior]`: typing delay, random reply interval (`random_reply_every`), repeat-avoidance history size, and phrase learning blocklist.
 - `[rate_limit]`: global soft/hard limits and window duration.
 - `[discord]`: native slash command registration (`/fetch`, `/amnesia`) and optional `guild_id` for instant command sync.
 - `[storage]`: paths for `vocabulary.bot`, `neglected.bot`, and `local_dicts`.
+- `[logging]`: set `enabled = false` to disable writing to `logs.bot` (or `true` to log to `logging.file`).
 - `[console]`: set `enabled = true` to test locally via stdin/stdout without network tokens.
 
 > **Discord setup:** Enable the **Message Content Intent** for your bot in the Discord Developer Portal so it can read channel messages.
