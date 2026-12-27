@@ -1,219 +1,147 @@
 package main
 
 import (
-	"bufio"
-	"fmt"
+	"context"
+	"flag"
+	"io"
 	"log"
-	"math/rand"
 	"os"
-	"strconv"
-	"strings"
+	"os/signal"
+	"sync"
+	"syscall"
 	"time"
 
-	"OpenSAI/internal/bot"
-	"OpenSAI/internal/engines/smlV1"
-	"OpenSAI/pkg/formatting"
-
-	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
-)
-
-var startTime time.Time
-var botUsername string
-var lastResponseTime time.Time
-var responseCount int
-var engine = "SMLv1"
-
-const (
-	maxResponsesPerMinute = 5
-	softLimit             = 50
-	hardLimit             = 80
+	"OpenSAI/internal/config"
+	"OpenSAI/internal/core"
+	"OpenSAI/internal/engines"
+	"OpenSAI/internal/store"
+	"OpenSAI/internal/transport"
+	"OpenSAI/internal/transport/console"
+	"OpenSAI/internal/transport/discord"
+	"OpenSAI/internal/transport/telegram"
 )
 
 func main() {
-	startTime = time.Now()
+	configPath := flag.String("config", config.DefaultPath, "path to config.toml")
+	flag.Parse()
 
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("Recovered from panic in main: %v", r)
-		}
-	}()
-
-	token, err := bot.ReadToken("config/token.bot")
+	cfg, err := config.Load(*configPath)
 	if err != nil {
-		log.Panic("Error reading token file:", err)
+		log.Fatalf("config error: %v", err)
 	}
 
-	names, err := bot.ReadNames("config/names.bot")
+	closeLog := setupLogging(cfg.Logging.File)
+	defer closeLog()
+
+	startTime := time.Now()
+
+	st, err := store.NewFileStore(
+		cfg.Storage.VocabularyPath,
+		cfg.Storage.NeglectedPath,
+		cfg.Storage.LocalDictsDir,
+		cfg.Behavior.LearnBlocklist,
+	)
 	if err != nil {
-		log.Panic("Error reading names file:", err)
+		log.Fatalf("store init error: %v", err)
 	}
+	log.Printf("loaded %d phrases from %s", st.VocabCount(), cfg.Storage.VocabularyPath)
 
-	responses, err := bot.ReadLines("config/response.bot")
+	engine, err := engines.New(cfg.Bot.Engine, engines.Deps{
+		Names:           cfg.NamesMap(),
+		Responses:       cfg.Bot.Responses,
+		Store:           st,
+		CommandPrefix:   cfg.Bot.CommandPrefix,
+		TypingDelay:     cfg.TypingDelay(),
+		RandomEvery:     cfg.Behavior.RandomReplyEvery,
+		HistorySize:     cfg.Behavior.RecentHistorySize,
+		CaseInsensitive: cfg.Bot.CaseInsensitiveNames,
+	})
 	if err != nil {
-		log.Panic("Error reading response file:", err)
+		log.Fatalf("engine init error: %v", err)
 	}
+	log.Printf("using engine: %s", engine.Name())
 
-	vocabulary, err := bot.ReadLines("vocabulary.bot")
+	registry := core.NewRegistry()
+	registry.Register(core.NewFetchCommand(startTime, cfg.Bot.Info, engine.Name(), st))
+	registry.Register(core.NewAmnesiaCommand(st))
+
+	limiter := core.NewRateLimiter(cfg.RateLimit.SoftLimit, cfg.RateLimit.HardLimit, cfg.RateWindow())
+	router := core.NewRouter(startTime, cfg.Bot.CommandPrefix, registry, engine, limiter)
+
+	adapters, err := buildAdapters(cfg)
 	if err != nil {
-		log.Panic("Error reading vocabulary file:", err)
+		log.Fatalf("transport init error: %v", err)
 	}
 
-	infoLines, err := bot.ReadLines("config/info.bot")
-	if err != nil {
-		log.Panic("Error reading info file:", err)
-	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	if len(infoLines) < 2 {
-		log.Panic("info.bot file must contain at least two lines")
-	}
+	handlers := router.Handlers()
+	cmdSpecs := router.CommandSpecs()
 
-	infoText := infoLines[0]
-	botUsername = infoLines[1]
-
-	rand.Seed(time.Now().UnixNano())
-
-	telegramBot, err := tgbotapi.NewBotAPI(token)
-	if err != nil {
-		log.Panic(err)
-	}
-
-	telegramBot.Debug = true
-	log.Printf("Authorized on account %s", telegramBot.Self.UserName)
-
-	for {
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Printf("Recovered from panic in update loop: %v", r)
-					time.Sleep(5 * time.Second)
-				}
-			}()
-
-			u := tgbotapi.NewUpdate(0)
-			u.Timeout = 60
-
-			updates := telegramBot.GetUpdatesChan(u)
-			log.Println("Bot started listening for updates...")
-
-			messageCount := 0
-			var lastMessages []string
-
-			for update := range updates {
-				go func(update tgbotapi.Update) {
-					defer func() {
-						if r := recover(); r != nil {
-							log.Printf("Recovered from panic in message processing: %v", r)
-						}
-					}()
-
-					if update.Message == nil {
-						return
-					}
-
-					log.Printf("[%s] %s", update.Message.From.UserName, update.Message.Text)
-
-					messageText := strings.TrimSpace(update.Message.Text)
-
-					if int64(update.Message.Date) < startTime.Unix() {
-						log.Println("The message was sent before the bot was launched, ignore it.")
-						return
-					}
-
-					now := time.Now()
-					if now.Sub(lastResponseTime) < time.Minute {
-						if responseCount >= hardLimit {
-							log.Println("Hard rate limit exceeded - skipping message")
-							return
-						} else if responseCount >= softLimit {
-							delay := time.Duration(responseCount-softLimit+1) * time.Second
-							log.Printf("Soft limit exceeded, adding %v delay", delay)
-							time.Sleep(delay)
-						}
-					} else {
-						responseCount = 0
-					}
-
-					responseCount++
-					lastResponseTime = now
-
-					if strings.HasPrefix(messageText, "/") {
-						cmdParts := strings.Split(messageText, "@")
-						cmd := cmdParts[0]
-						cmdUser := ""
-
-						if len(cmdParts) > 1 {
-							cmdUser = cmdParts[1]
-						}
-
-						if cmdUser == "" || cmdUser == botUsername {
-							switch cmd {
-							case "/fetch":
-								uptime := time.Since(startTime)
-								uptimeFormatted := formatting.Duration(uptime)
-								infoTextEscaped := formatting.EscapeMarkdownV2(infoText)
-
-								phrases, err := countLines("vocabulary.bot")
-								if err != nil {
-									log.Printf("Error counting lines: %v", err)
-									phrases = "<err>"
-								}
-
-								msg := tgbotapi.NewMessage(update.Message.Chat.ID, fmt.Sprintf("%s\n————————————————————\n*Время жизни:* %s\n*Движок ответов:* %s\n*Словарный запас\\:* %s фраз\n\n_Powered by [OpenSAI](https://github.com/z3nnix/openSAI)_", infoTextEscaped, uptimeFormatted, engine, phrases))
-								msg.ParseMode = "MarkdownV2"
-								if _, err := telegramBot.Send(msg); err != nil {
-									log.Printf("Error sending message: %v", err)
-									time.Sleep(2 * time.Second)
-								}
-								return
-
-							case "/amnesia":
-								bot.AmnesiaHandler(telegramBot, update)
-								return
-							}
-						}
-					}
-
-					smlV1.ProcessMessage(telegramBot, update, names, responses, vocabulary, &lastMessages, &messageCount)
-
-				}(update)
+	var wg sync.WaitGroup
+	for _, adapter := range adapters {
+		adapter := adapter
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			log.Printf("starting transport: %s", adapter.Name())
+			if err := adapter.Start(ctx, cmdSpecs, handlers); err != nil {
+				log.Printf("[%s] transport stopped with error: %v", adapter.Name(), err)
 			}
 		}()
-
-		log.Println("Update channel closed, reconnecting in 5 seconds...")
-		time.Sleep(5 * time.Second)
 	}
+
+	<-ctx.Done()
+	log.Println("shutting down...")
+	wg.Wait()
+	log.Println("stopped.")
 }
 
-func countLines(filename string) (string, error) {
-	file, err := os.Open(filename)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
+func buildAdapters(cfg config.Config) ([]transport.Adapter, error) {
+	var adapters []transport.Adapter
 
-	count := 0
-	scanner := bufio.NewScanner(file)
-
-	for scanner.Scan() {
-		count++
-	}
-
-	if err := scanner.Err(); err != nil {
-		return "", err
-	}
-
-	return strconv.Itoa(count), nil
-}
-
-func sendMessageWithRetry(telegramBot *tgbotapi.BotAPI, msg tgbotapi.Chattable) error {
-	var err error
-	for attempt := 0; attempt < 3; attempt++ {
-		_, err = telegramBot.Send(msg)
-		if err == nil {
-			return nil
+	if cfg.Tokens.Telegram != "" {
+		tg, err := telegram.New(telegram.Options{
+			Token: cfg.Tokens.Telegram,
+			Debug: cfg.Telegram.Debug,
+		})
+		if err != nil {
+			return nil, err
 		}
-		log.Printf("Send attempt %d failed: %v", attempt+1, err)
-		time.Sleep(time.Duration(attempt+1) * time.Second)
+		adapters = append(adapters, tg)
 	}
-	return err
+
+	if cfg.Tokens.Discord != "" {
+		dc, err := discord.New(discord.Options{
+			Token:            cfg.Tokens.Discord,
+			GuildID:          cfg.Discord.GuildID,
+			RegisterCommands: cfg.Discord.RegisterCommands,
+		})
+		if err != nil {
+			return nil, err
+		}
+		adapters = append(adapters, dc)
+	}
+
+	if cfg.Console.Enabled {
+		adapters = append(adapters, console.New())
+	}
+
+	return adapters, nil
+}
+
+func setupLogging(logFile string) func() {
+	if logFile == "" {
+		return func() {}
+	}
+	f, err := os.OpenFile(logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		log.Printf("cannot open log file %q: %v (using stdout only)", logFile, err)
+		return func() {}
+	}
+	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	return func() {
+		_ = f.Close()
+	}
 }

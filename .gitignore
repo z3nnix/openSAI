@@ -1,3 +1,5 @@
 *.bot
 /bot
 /bot/*
+.env
+config.toml

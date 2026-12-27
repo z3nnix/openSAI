@@ -1,0 +1,44 @@
+# Copy this file to config.toml and fill in your values.
+# You can enable Telegram, Discord, or both simultaneously.
+# Empty token fields also fall back to TELEGRAM_TOKEN / DISCORD_TOKEN env vars.
+
+[tokens]
+telegram = ""
+discord = ""
+
+[bot]
+info = "This bot really likes burgers"
+engine = "embeddingsV1" # stupidV1 | embeddingsV1
+command_prefix = "/"
+names = ["Burger", "SuperBot"]
+responses = ["what?", "where is a burger?"]
+case_insensitive_names = true
+
+[behavior]
+typing_delay_ms = 2000
+random_reply_every = 200
+recent_history_size = 15
+learn_blocklist = ["http://", "https://", "@"]
+
+[rate_limit]
+soft_limit = 50
+hard_limit = 80
+window_seconds = 60
+
+[telegram]
+debug = false
+
+[discord]
+guild_id = ""            # Empty = global slash commands; server ID = instant sync
+register_commands = true # Register native /fetch and /amnesia slash commands
+
+[storage]
+vocabulary_path = "vocabulary.bot"
+neglected_path = "neglected.bot"
+local_dicts_dir = "local_dicts"
+
+[logging]
+file = "" # Optional log file path, e.g. "logs.bot"
+
+[console]
+enabled = false # Local stdin/stdout mode for testing without network tokens
