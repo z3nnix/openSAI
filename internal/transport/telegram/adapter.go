@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"OpenSAI/internal/transport"
@@ -147,18 +148,69 @@ func (a *Adapter) toIncoming(m *tgbotapi.Message) transport.IncomingMessage {
 		return false, nil
 	}
 
-	return transport.IncomingMessage{
-		Platform:     platformName,
-		ChatID:       chatID,
-		ChatKey:      platformName + ":" + chatID,
-		MessageID:    strconv.Itoa(m.MessageID),
-		SenderID:     senderID,
-		SenderName:   senderName,
-		Text:         m.Text,
-		Timestamp:    time.Unix(int64(m.Date), 0),
-		IsReplyToBot: isReplyToBot,
-		IsAdmin:      isAdmin,
+	isDirectMention := false
+	textWithoutMention := m.Text
+	if a.api.Self.UserName != "" && !strings.HasPrefix(strings.TrimSpace(m.Text), "/") {
+		mention := "@" + a.api.Self.UserName
+		if cleaned, removed := removeMentionInsensitive(m.Text, mention); removed {
+			isDirectMention = true
+			textWithoutMention = cleaned
+		}
 	}
+
+	return transport.IncomingMessage{
+		Platform:           platformName,
+		ChatID:             chatID,
+		ChatKey:            platformName + ":" + chatID,
+		MessageID:          strconv.Itoa(m.MessageID),
+		SenderID:           senderID,
+		SenderName:         senderName,
+		Text:               m.Text,
+		TextWithoutMention: textWithoutMention,
+		Timestamp:          time.Unix(int64(m.Date), 0),
+		IsReplyToBot:       isReplyToBot,
+		IsDirectMention:    isDirectMention,
+		IsAdmin:            isAdmin,
+	}
+}
+
+func removeMentionInsensitive(text, mention string) (string, bool) {
+	lowerText := strings.ToLower(text)
+	lowerMention := strings.ToLower(mention)
+	if !strings.Contains(lowerText, lowerMention) {
+		return text, false
+	}
+
+	textRunes := []rune(text)
+	lowerRunes := []rune(lowerText)
+	mentionRunes := []rune(lowerMention)
+	mLen := len(mentionRunes)
+
+	var out []rune
+	removed := false
+	for i := 0; i < len(textRunes); {
+		if i+mLen <= len(lowerRunes) && runesEqual(lowerRunes[i:i+mLen], mentionRunes) {
+			out = append(out, ' ')
+			i += mLen
+			removed = true
+			continue
+		}
+		out = append(out, textRunes[i])
+		i++
+	}
+	return strings.TrimSpace(string(out)), removed
+}
+
+func runesEqual(a, b []rune) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *Adapter) sendWithRetry(ctx context.Context, msg tgbotapi.Chattable) error {

@@ -75,7 +75,6 @@ type ConsoleConfig struct {
 	Enabled bool `toml:"enabled"`
 }
 
-// Default returns a Config populated with safe default values.
 func Default() Config {
 	return Config{
 		Bot: BotConfig{
@@ -110,8 +109,6 @@ func Default() Config {
 	}
 }
 
-// Load reads configuration from a TOML file, applies defaults, and falls back
-// to TELEGRAM_TOKEN / DISCORD_TOKEN environment variables if tokens are empty.
 func Load(path string) (Config, error) {
 	cfg := Default()
 

@@ -12,7 +12,6 @@ import (
 	"sync"
 )
 
-// Store abstracts vocabulary and per-chat isolation (amnesia) persistence.
 type Store interface {
 	Vocab(chatKey string) []string
 	VocabCount() int
@@ -22,8 +21,6 @@ type Store interface {
 	Reload() error
 }
 
-// FileStore keeps the global vocabulary and neglected chat list in memory
-// while persisting changes safely to disk.
 type FileStore struct {
 	vocabPath     string
 	neglectedPath string
@@ -176,7 +173,6 @@ func (s *FileStore) ToggleNeglected(chatKey string) (bool, error) {
 	}
 
 	if err := s.writeNeglectedLocked(); err != nil {
-		// Roll back in-memory state if persistence failed.
 		if added {
 			delete(s.neglected, key)
 		} else {
@@ -224,7 +220,6 @@ func (s *FileStore) localDictPath(chatKey string) string {
 	return filepath.Join(s.localDictsDir, safe+".txt")
 }
 
-// normalizeChatKey maps legacy bare IDs (without platform prefix) to telegram:<id>.
 func normalizeChatKey(chatKey string) string {
 	chatKey = strings.TrimSpace(chatKey)
 	if chatKey == "" {
@@ -248,7 +243,6 @@ func readLinesIfExists(path string) ([]string, error) {
 
 	var lines []string
 	scanner := bufio.NewScanner(file)
-	// Allow long chat messages up to 1 MB per line.
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())

@@ -14,7 +14,6 @@ func TestFileStoreNeglectedAndIsolation(t *testing.T) {
 	neglectedPath := filepath.Join(dir, "neglected.bot")
 	localDir := filepath.Join(dir, "local_dicts")
 
-	// Seed a legacy bare Telegram ID (no platform prefix).
 	if err := os.WriteFile(neglectedPath, []byte("12345\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +30,6 @@ func TestFileStoreNeglectedAndIsolation(t *testing.T) {
 		t.Fatal("expected discord:12345 not to collide with telegram:12345")
 	}
 
-	// Global chat writes to global vocabulary; blocked phrases are skipped.
 	if err := st.AppendPhrase("discord:999", "hello world"); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +43,6 @@ func TestFileStoreNeglectedAndIsolation(t *testing.T) {
 		t.Fatalf("expected 1 global phrase, got %d", st.VocabCount())
 	}
 
-	// Neglected chat writes only to its local dictionary.
 	if err := st.AppendPhrase("telegram:12345", "local only"); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +54,6 @@ func TestFileStoreNeglectedAndIsolation(t *testing.T) {
 		t.Fatalf("unexpected local vocab: %v", local)
 	}
 
-	// Toggle off persists to disk.
 	added, err := st.ToggleNeglected("telegram:12345")
 	if err != nil {
 		t.Fatal(err)

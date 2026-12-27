@@ -31,7 +31,27 @@ func (e *StupidV1) Process(msg transport.IncomingMessage) (Reply, bool) {
 		return Reply{}, false
 	}
 
-	if MatchExactName(text, e.deps.Names, e.deps.CaseInsensitive) || msg.IsDirectMention {
+	vocab := e.deps.Store.Vocab(msg.ChatKey)
+
+	cleaned, triggered := StripMentionsAndNames(msg, e.deps.Names, e.deps.CaseInsensitive)
+	if triggered {
+		if cleaned == "" {
+			if pick, ok := e.state.PickUnique(e.deps.Responses); ok {
+				return Reply{
+					Text:            pick,
+					ReplyToOriginal: true,
+					TypingDelay:     e.deps.TypingDelay,
+				}, true
+			}
+			return Reply{}, false
+		}
+		if pick, ok := e.state.PickUnique(vocab); ok {
+			return Reply{
+				Text:            pick,
+				ReplyToOriginal: true,
+				TypingDelay:     e.deps.TypingDelay,
+			}, true
+		}
 		if pick, ok := e.state.PickUnique(e.deps.Responses); ok {
 			return Reply{
 				Text:            pick,
@@ -39,14 +59,16 @@ func (e *StupidV1) Process(msg transport.IncomingMessage) (Reply, bool) {
 				TypingDelay:     e.deps.TypingDelay,
 			}, true
 		}
-	} else if !strings.HasPrefix(text, e.deps.CommandPrefix) {
+		return Reply{}, false
+	}
+
+	if !strings.HasPrefix(text, e.deps.CommandPrefix) {
 		if err := e.deps.Store.AppendPhrase(msg.ChatKey, text); err != nil {
 			log.Printf("[%s] append phrase error: %v", stupidEngineName, err)
 		}
 	}
 
 	count := e.state.NextMessageCount()
-	vocab := e.deps.Store.Vocab(msg.ChatKey)
 
 	if e.deps.RandomEvery > 0 && count%e.deps.RandomEvery == 0 {
 		if pick, ok := e.state.PickUnique(vocab); ok {

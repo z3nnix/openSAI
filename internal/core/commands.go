@@ -10,13 +10,11 @@ import (
 	"OpenSAI/internal/transport"
 )
 
-// Command handles an explicit bot command on any platform.
 type Command interface {
 	Spec() transport.CommandSpec
 	Execute(ctx context.Context, adapter transport.Adapter, event transport.CommandEvent, resp transport.Responder) error
 }
 
-// Registry stores commands by lowercase name.
 type Registry struct {
 	order    []string
 	commands map[string]Command
@@ -49,7 +47,6 @@ func (r *Registry) Specs() []transport.CommandSpec {
 	return specs
 }
 
-// FetchCommand prints bot status, uptime, engine name, and vocabulary size.
 type FetchCommand struct {
 	startTime  time.Time
 	infoText   string
@@ -83,7 +80,6 @@ func (c *FetchCommand) Execute(ctx context.Context, _ transport.Adapter, _ trans
 	return resp.ReplyFetch(ctx, stats)
 }
 
-// AmnesiaCommand toggles local-only vocabulary isolation for the current chat.
 type AmnesiaCommand struct {
 	store store.Store
 }

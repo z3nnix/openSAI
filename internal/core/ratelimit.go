@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// RateLimiter applies a global soft/hard rate limit across all transports.
 type RateLimiter struct {
 	mu        sync.Mutex
 	softLimit int
@@ -26,8 +25,6 @@ func NewRateLimiter(softLimit, hardLimit int, window time.Duration) *RateLimiter
 	}
 }
 
-// Allow checks whether an event may proceed and returns any required backoff
-// delay when the soft limit is exceeded.
 func (r *RateLimiter) Allow(now time.Time) (delay time.Duration, ok bool) {
 	if r.softLimit <= 0 && r.hardLimit <= 0 {
 		return 0, true

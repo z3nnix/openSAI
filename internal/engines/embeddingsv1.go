@@ -33,9 +33,20 @@ func (e *EmbeddingsV1) Process(msg transport.IncomingMessage) (Reply, bool) {
 
 	vocab := e.deps.Store.Vocab(msg.ChatKey)
 
-	// Exact name call: try closest word from chat vocabulary first.
-	if MatchExactName(text, e.deps.Names, e.deps.CaseInsensitive) {
-		if similar, ok := FindMostSimilarWord(vocab, text); ok {
+	cleaned, triggered := StripMentionsAndNames(msg, e.deps.Names, e.deps.CaseInsensitive)
+	if triggered {
+		if cleaned == "" {
+			if pick, ok := e.state.PickUnique(e.deps.Responses); ok {
+				return Reply{
+					Text:            pick,
+					ReplyToOriginal: true,
+					TypingDelay:     e.deps.TypingDelay,
+				}, true
+			}
+			return Reply{}, false
+		}
+
+		if similar, ok := FindMostSimilarWord(vocab, cleaned); ok {
 			e.state.Remember(similar)
 			return Reply{
 				Text:            similar,
@@ -53,24 +64,10 @@ func (e *EmbeddingsV1) Process(msg transport.IncomingMessage) (Reply, bool) {
 		return Reply{}, false
 	}
 
-	// Substring mention or direct @mention in text: answer with a configured response.
-	if MatchNameSubstring(text, e.deps.Names, e.deps.CaseInsensitive) || msg.IsDirectMention {
-		if pick, ok := e.state.PickUnique(e.deps.Responses); ok {
-			return Reply{
-				Text:            pick,
-				ReplyToOriginal: true,
-				TypingDelay:     e.deps.TypingDelay,
-			}, true
-		}
-		return Reply{}, false
-	}
-
 	if !strings.HasPrefix(text, e.deps.CommandPrefix) {
 		if err := e.deps.Store.AppendPhrase(msg.ChatKey, text); err != nil {
 			log.Printf("[%s] append phrase error: %v", embeddingsEngineName, err)
 		}
-		// Refresh slice reference after appending to capture the latest vocabulary.
-		vocab = e.deps.Store.Vocab(msg.ChatKey)
 	}
 
 	count := e.state.NextMessageCount()

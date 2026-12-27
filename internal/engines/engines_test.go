@@ -57,9 +57,76 @@ func TestLevenshteinRunesCyrillic(t *testing.T) {
 	}
 }
 
+func TestStripMentionsAndNames(t *testing.T) {
+	names := map[string]bool{"леночка": true, "бот": true}
+
+	cases := []struct {
+		name      string
+		msg       transport.IncomingMessage
+		wantText  string
+		wantTrig  bool
+	}{
+		{
+			name: "discord bare ping",
+			msg: transport.IncomingMessage{
+				Text:               "<@12345>",
+				TextWithoutMention: "",
+				IsDirectMention:    true,
+			},
+			wantText: "",
+			wantTrig: true,
+		},
+		{
+			name: "discord ping with text",
+			msg: transport.IncomingMessage{
+				Text:               "<@12345> соси",
+				TextWithoutMention: "соси",
+				IsDirectMention:    true,
+			},
+			wantText: "соси",
+			wantTrig: true,
+		},
+		{
+			name: "discord ping plus name and punctuation only",
+			msg: transport.IncomingMessage{
+				Text:               "<@12345> Леночка, 🌷!",
+				TextWithoutMention: "Леночка, 🌷!",
+				IsDirectMention:    true,
+			},
+			wantText: "",
+			wantTrig: true,
+		},
+		{
+			name: "name with question",
+			msg: transport.IncomingMessage{
+				Text: "Леночка, как дела?",
+			},
+			wantText: "как дела",
+			wantTrig: true,
+		},
+		{
+			name: "plain message",
+			msg: transport.IncomingMessage{
+				Text: "обычное сообщение",
+			},
+			wantText: "обычное сообщение",
+			wantTrig: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotText, gotTrig := StripMentionsAndNames(tc.msg, names, true)
+			if gotText != tc.wantText || gotTrig != tc.wantTrig {
+				t.Fatalf("got (%q, %v), want (%q, %v)", gotText, gotTrig, tc.wantText, tc.wantTrig)
+			}
+		})
+	}
+}
+
 func TestEmbeddingsV1Behavior(t *testing.T) {
 	st := &fakeStore{
-		global: []string{"бургер", "пицца"},
+		global: []string{"бургер", "пицца", "привет как дела", "сам соси"},
 		vocab: map[string][]string{
 			"discord:1": {"локальный"},
 		},
@@ -67,7 +134,7 @@ func TestEmbeddingsV1Behavior(t *testing.T) {
 
 	eng := NewEmbeddingsV1(Deps{
 		Names:           map[string]bool{"бот": true},
-		Responses:       []string{"да?", "ага"},
+		Responses:       []string{"ч", "ага"},
 		Store:           st,
 		CommandPrefix:   "/",
 		TypingDelay:     time.Millisecond,
@@ -76,19 +143,36 @@ func TestEmbeddingsV1Behavior(t *testing.T) {
 		CaseInsensitive: true,
 	})
 
-	// Exact name uses chat-specific vocabulary (respects amnesia).
 	reply, ok := eng.Process(transport.IncomingMessage{ChatKey: "discord:1", Text: "БОТ"})
+	if !ok || (reply.Text != "ч" && reply.Text != "ага") {
+		t.Fatalf("expected configured response for bare name, got %q (ok=%v)", reply.Text, ok)
+	}
+
+	reply, ok = eng.Process(transport.IncomingMessage{
+		ChatKey:            "discord:1",
+		Text:               "<@12345>",
+		TextWithoutMention: "",
+		IsDirectMention:    true,
+	})
+	if !ok || (reply.Text != "ч" && reply.Text != "ага") {
+		t.Fatalf("expected configured response for bare ping, got %q (ok=%v)", reply.Text, ok)
+	}
+
+	reply, ok = eng.Process(transport.IncomingMessage{
+		ChatKey:            "discord:1",
+		Text:               "<@12345> привет",
+		TextWithoutMention: "привет",
+		IsDirectMention:    true,
+	})
 	if !ok || reply.Text != "локальный" {
 		t.Fatalf("expected local vocab reply 'локальный', got %q (ok=%v)", reply.Text, ok)
 	}
 
-	// Substring mention uses configured responses.
 	reply, ok = eng.Process(transport.IncomingMessage{ChatKey: "telegram:1", Text: "привет бот как дела"})
-	if !ok || (reply.Text != "да?" && reply.Text != "ага") {
-		t.Fatalf("expected configured response, got %q (ok=%v)", reply.Text, ok)
+	if !ok || reply.Text != "привет как дела" {
+		t.Fatalf("expected closest phrase 'привет как дела', got %q (ok=%v)", reply.Text, ok)
 	}
 
-	// Non-matching phrases learn and trigger random reply on RandomEvery=2.
 	if _, ok := eng.Process(transport.IncomingMessage{ChatKey: "telegram:1", Text: "первое"}); ok {
 		t.Fatal("did not expect reply on message 1")
 	}
@@ -116,5 +200,25 @@ func TestStupidV1ReplyToBot(t *testing.T) {
 	})
 	if !ok || reply.Text != "ответ" {
 		t.Fatalf("expected reply 'ответ', got %q (ok=%v)", reply.Text, ok)
+	}
+
+	reply, ok = eng.Process(transport.IncomingMessage{
+		ChatKey:            "discord:1",
+		Text:               "<@123>",
+		TextWithoutMention: "",
+		IsDirectMention:    true,
+	})
+	if !ok || reply.Text != "что?" {
+		t.Fatalf("expected response 'что?' for bare ping, got %q (ok=%v)", reply.Text, ok)
+	}
+
+	reply, ok = eng.Process(transport.IncomingMessage{
+		ChatKey:            "discord:1",
+		Text:               "<@123> соси",
+		TextWithoutMention: "соси",
+		IsDirectMention:    true,
+	})
+	if !ok || reply.Text == "что?" {
+		t.Fatalf("expected vocab reply (not configured response 'что?') for ping with text, got %q (ok=%v)", reply.Text, ok)
 	}
 }

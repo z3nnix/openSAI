@@ -159,8 +159,16 @@ func (a *Adapter) messageFromCreate(s *discordgo.Session, m *discordgo.MessageCr
 	}
 
 	isDirectMention := false
+	textWithoutMention := m.Content
 	if botID != "" {
-		isDirectMention = strings.Contains(m.Content, "<@"+botID+">") || strings.Contains(m.Content, "<@!"+botID+">")
+		plain := "<@" + botID + ">"
+		nick := "<@!" + botID + ">"
+		if strings.Contains(m.Content, plain) || strings.Contains(m.Content, nick) {
+			isDirectMention = true
+			textWithoutMention = strings.ReplaceAll(textWithoutMention, plain, " ")
+			textWithoutMention = strings.ReplaceAll(textWithoutMention, nick, " ")
+			textWithoutMention = strings.TrimSpace(textWithoutMention)
+		}
 	}
 
 	guildID := m.GuildID
@@ -182,11 +190,12 @@ func (a *Adapter) messageFromCreate(s *discordgo.Session, m *discordgo.MessageCr
 		MessageID:       m.ID,
 		SenderID:        m.Author.ID,
 		SenderName:      m.Author.Username,
-		Text:            m.Content,
-		Timestamp:       ts,
-		IsReplyToBot:    isReplyToBot,
-		IsDirectMention: isDirectMention,
-		IsAdmin:         isAdmin,
+		Text:               m.Content,
+		TextWithoutMention: textWithoutMention,
+		Timestamp:          ts,
+		IsReplyToBot:       isReplyToBot,
+		IsDirectMention:    isDirectMention,
+		IsAdmin:            isAdmin,
 	}
 }
 
@@ -228,7 +237,6 @@ func (a *Adapter) messageFromInteraction(s *discordgo.Session, i *discordgo.Inte
 
 func hasAdminPermission(s *discordgo.Session, guildID, channelID, userID string, knownPerms int64) (bool, error) {
 	if guildID == "" {
-		// In DMs, the user owns their conversation.
 		return true, nil
 	}
 	if knownPerms&adminPermMask != 0 {

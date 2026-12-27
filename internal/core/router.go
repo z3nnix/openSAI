@@ -10,8 +10,6 @@ import (
 	"OpenSAI/internal/transport"
 )
 
-// Router coordinates rate limiting, command dispatch, and engine processing
-// across all active transport adapters.
 type Router struct {
 	startTime     time.Time
 	commandPrefix string

@@ -67,7 +67,6 @@ func TestRouterCommandsAndTargets(t *testing.T) {
 
 	adapter := &mockAdapter{name: "telegram", username: "mybot"}
 
-	// Command targeted at another bot should be ignored.
 	resp := &mockResponder{}
 	router.HandleMessage(context.Background(), adapter, transport.IncomingMessage{
 		Platform:  "telegram",
@@ -79,7 +78,6 @@ func TestRouterCommandsAndTargets(t *testing.T) {
 		t.Fatal("expected /fetch@otherbot to be ignored")
 	}
 
-	// Valid /fetch returns stats.
 	resp = &mockResponder{}
 	router.HandleMessage(context.Background(), adapter, transport.IncomingMessage{
 		Platform:  "telegram",
@@ -91,7 +89,6 @@ func TestRouterCommandsAndTargets(t *testing.T) {
 		t.Fatalf("expected fetch stats with 42 phrases, got %+v", resp.fetchStats)
 	}
 
-	// Non-admin /amnesia is rejected.
 	resp = &mockResponder{}
 	router.HandleCommand(context.Background(), adapter, transport.CommandEvent{
 		Name: "amnesia",
@@ -105,7 +102,6 @@ func TestRouterCommandsAndTargets(t *testing.T) {
 		t.Fatalf("expected ❌ for non-admin, got %v", resp.replies)
 	}
 
-	// Admin /amnesia toggles state.
 	resp = &mockResponder{}
 	router.HandleCommand(context.Background(), adapter, transport.CommandEvent{
 		Name: "amnesia",
