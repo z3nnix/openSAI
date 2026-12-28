@@ -43,13 +43,13 @@ responses = ["hi"]
 	if !cfg.Discord.RegisterCommands {
 		t.Fatalf("expected discord.register_commands default true")
 	}
-	if cfg.Logging.Enabled || cfg.Logging.File != "logs.bot" {
+	if cfg.Logging.Enabled || cfg.Logging.File != "data/logs.bot" {
 		t.Fatalf("unexpected default logging config: %+v", cfg.Logging)
 	}
 	if cfg.Lenka.Endpoint != "http://127.0.0.1:8000/generate" || cfg.Lenka.HistoryTurns != 3 || !cfg.Lenka.FallbackToVocab {
 		t.Fatalf("unexpected default lenka config: %+v", cfg.Lenka)
 	}
-	if cfg.Dataset.Enabled || cfg.Dataset.File != "dataset.jsonl" {
+	if cfg.Dataset.Enabled || cfg.Dataset.File != "data/dataset.jsonl" {
 		t.Fatalf("unexpected default dataset config: %+v", cfg.Dataset)
 	}
 }

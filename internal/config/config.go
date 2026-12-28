@@ -120,17 +120,17 @@ func Default() Config {
 			RegisterCommands: true,
 		},
 		Storage: StorageConfig{
-			VocabularyPath: "vocabulary.bot",
-			NeglectedPath:  "neglected.bot",
-			LocalDictsDir:  "local_dicts",
+			VocabularyPath: "data/vocabulary.bot",
+			NeglectedPath:  "data/neglected.bot",
+			LocalDictsDir:  "data/local_dicts",
 		},
 		Logging: LoggingConfig{
 			Enabled: false,
-			File:    "logs.bot",
+			File:    "data/logs.bot",
 		},
 		Dataset: DatasetConfig{
 			Enabled: false,
-			File:    "dataset.jsonl",
+			File:    "data/dataset.jsonl",
 		},
 		Lenka: LenkaConfig{
 			Endpoint:          "http://127.0.0.1:8000/generate",
@@ -155,7 +155,7 @@ func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return Config{}, fmt.Errorf("config file %q not found (copy config.example.toml to %s)", path, path)
+			return Config{}, fmt.Errorf("config file %q not found (copy configs/config.example.toml to %s)", path, path)
 		}
 		return Config{}, fmt.Errorf("read config %q: %w", path, err)
 	}
@@ -197,18 +197,18 @@ func (c *Config) applyEnvAndNormalize() {
 	c.Behavior.LearnBlocklist = cleanLines(c.Behavior.LearnBlocklist)
 
 	if c.Storage.VocabularyPath == "" {
-		c.Storage.VocabularyPath = "vocabulary.bot"
+		c.Storage.VocabularyPath = "data/vocabulary.bot"
 	}
 	if c.Storage.NeglectedPath == "" {
-		c.Storage.NeglectedPath = "neglected.bot"
+		c.Storage.NeglectedPath = "data/neglected.bot"
 	}
 	if c.Storage.LocalDictsDir == "" {
-		c.Storage.LocalDictsDir = "local_dicts"
+		c.Storage.LocalDictsDir = "data/local_dicts"
 	}
 	c.Logging.File = strings.TrimSpace(c.Logging.File)
 	c.Dataset.File = strings.TrimSpace(c.Dataset.File)
 	if c.Dataset.File == "" {
-		c.Dataset.File = "dataset.jsonl"
+		c.Dataset.File = "data/dataset.jsonl"
 	}
 	if c.RateLimit.WindowSeconds <= 0 {
 		c.RateLimit.WindowSeconds = 60

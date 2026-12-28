@@ -33,20 +33,20 @@ guild_id = ""            # Empty = global slash commands; server ID = instant sy
 register_commands = true # Register native /fetch and /amnesia slash commands
 
 [storage]
-vocabulary_path = "vocabulary.bot"
-neglected_path = "neglected.bot"
-local_dicts_dir = "local_dicts"
+vocabulary_path = "data/vocabulary.bot"
+neglected_path = "data/neglected.bot"
+local_dicts_dir = "data/local_dicts"
 
 [logging]
 enabled = false   # Set to true to also write logs to file
-file = "logs.bot"
+file = "data/logs.bot"
 
 [console]
 enabled = false # Local stdin/stdout mode for testing without network tokens
 
 [dataset]
 enabled = false
-file = "dataset.jsonl"
+file = "data/dataset.jsonl"
 
 [lenka]
 endpoint = "http://127.0.0.1:8000/generate"

@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -163,6 +164,12 @@ func buildAdapters(cfg config.Config) ([]transport.Adapter, error) {
 func setupLogging(cfg config.LoggingConfig) func() {
 	if !cfg.Enabled || cfg.File == "" {
 		return func() {}
+	}
+	if dir := filepath.Dir(cfg.File); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			log.Printf("cannot create log dir %q: %v (using stdout only)", dir, err)
+			return func() {}
+		}
 	}
 	f, err := os.OpenFile(cfg.File, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

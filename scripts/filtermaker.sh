@@ -1,9 +1,9 @@
 #!/bin/sh
 
-FILE="vocabulary.bot"
+FILE="data/vocabulary.bot"
 
 if [ ! -f "$FILE" ]; then
-  echo "The file vocabulary.bot does not exist."
+  echo "The file $FILE does not exist."
   exit 1
 fi
 

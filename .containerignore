@@ -9,5 +9,9 @@ config.toml
 models
 data
 local_dicts
+assets
+configs
+deploy
+scripts
 *.md
 *.png

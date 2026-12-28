@@ -1,6 +1,6 @@
-# OpenSAI <img src="logo.png" width=40 style="position: absolute; bottom: 0">
+# OpenSAI <img src="assets/logo.png" width=40 style="position: absolute; bottom: 0">
 
-Open-source implementation of SAI (SimpleAI) in Go with support for Telegram, Discord (including native slash commands), and a local console mode.
+Open-source implementation of SAI (SimpleAI) written in Go. Works with Telegram, Discord, and local console.
 
 ![Static Badge](https://img.shields.io/badge/language-Go-blue) ![](https://img.shields.io/github/commit-activity/w/z3nnix/openSAI/main) ![](https://img.shields.io/github/stars/z3nnix/openSAI?style=flat-square)
 
@@ -15,23 +15,24 @@ Install Go (`1.22+`):
 
 ## Configuration
 
-Copy `config.example.toml` to `config.toml` in the repository root and edit it:
+Copy `configs/config.example.toml` to `config.toml` and edit it:
 
 ```bash
-cp config.example.toml config.toml
+cp configs/config.example.toml config.toml
 ```
 
-All settings live in `config.toml`:
-- `[tokens]`: set `telegram`, `discord`, or ``both`` to run multiple platforms simultaneously. Empty fields fall back to `TELEGRAM_TOKEN` and `DISCORD_TOKEN` environment variables.
-- `[bot]`: description (`info`), response engine (`stupidV1` or `embeddingsV1`), command prefix, trigger `names`, and `responses`.
-- `[behavior]`: typing delay, random reply interval (`random_reply_every`), repeat-avoidance history size, and phrase learning blocklist.
-- `[rate_limit]`: global soft/hard limits and window duration.
-- `[discord]`: native slash command registration (`/fetch`, `/amnesia`) and optional `guild_id` for instant command sync.
-- `[storage]`: paths for `vocabulary.bot`, `neglected.bot`, and `local_dicts`.
-- `[logging]`: set `enabled = false` to disable writing to `logs.bot` (or `true` to log to `logging.file`).
-- `[console]`: set `enabled = true` to test locally via stdin/stdout without network tokens.
+Main sections in `config.toml`:
+- `[tokens]` - fill in `telegram`, `discord`, or both (empty fields fall back to `TELEGRAM_TOKEN` / `DISCORD_TOKEN`)
+- `[bot]` - bot `info`, `engine` (`stupidV1`, `embeddingsV1`, `lenkaV1`), prefix, trigger `names`, and `responses`
+- `[behavior]` - typing delay, random reply frequency, recent history size, and learn blocklist
+- `[rate_limit]` - global soft/hard limits and window size
+- `[discord]` - slash commands (`/fetch`, `/amnesia`) and optional `guild_id` for fast sync
+- `[storage]` - paths to `data/vocabulary.bot`, `data/neglected.bot`, and `data/local_dicts`
+- `[logging]` - optional file logging (`data/logs.bot` by default)
+- `[console]` - stdin/stdout mode for local testing without tokens
+- `[lenka]` - endpoint and sampling params for `lenkaV1`
 
-> **Discord setup:** Enable the **Message Content Intent** for your bot in the Discord Developer Portal so it can read channel messages.
+For Discord, turn on **Message Content Intent** in the Developer Portal or the bot won't see messages.
 
 ## Build & Run
 
@@ -47,5 +48,9 @@ You can also pass a custom config path:
 ```
 
 ### Engine list
-- `stupidV1`: classic SimpleAI engine (exact name match, random vocabulary reply)
-- `embeddingsV1`: modified engine (rune-based similarity search on exact name match, substring mention handling)
+
+| Name | Desc. |
+| --- | --- |
+| `stupidV1` | classic SimpleAI engine (random vocabulary reply) |
+| `embeddingsV1` | rune-based Levenshtein similarity search over vocabulary |
+| `lenkaV1` | HTTP inference engine (like llama.cpp), recommended with [Lenka-LM](https://github.com/z3nnix/Lenka-LM) |

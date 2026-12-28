@@ -2,7 +2,7 @@ services:
   llama:
     build:
       context: .
-      dockerfile: Containerfile.llama
+      dockerfile: deploy/Containerfile.llama
     image: localhost/lenka-llama:b13749
     container_name: lenka-llama
     environment:
@@ -23,7 +23,7 @@ services:
   bot:
     build:
       context: .
-      dockerfile: Containerfile
+      dockerfile: deploy/Containerfile
     image: localhost/opensai-bot:latest
     container_name: opensai-bot
     depends_on:
