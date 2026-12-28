@@ -1,0 +1,13 @@
+.git
+Lenka-LM
+bot
+*.bot
+*.jsonl
+*.gguf
+config.toml
+.env
+models
+data
+local_dicts
+*.md
+*.png

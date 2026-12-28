@@ -22,6 +22,8 @@ type Config struct {
 	Storage   StorageConfig   `toml:"storage"`
 	Logging   LoggingConfig   `toml:"logging"`
 	Console   ConsoleConfig   `toml:"console"`
+	Lenka     LenkaConfig     `toml:"lenka"`
+	Dataset   DatasetConfig   `toml:"dataset"`
 }
 
 type TokensConfig struct {
@@ -75,6 +77,26 @@ type ConsoleConfig struct {
 	Enabled bool `toml:"enabled"`
 }
 
+type DatasetConfig struct {
+	Enabled bool   `toml:"enabled"`
+	File    string `toml:"file"`
+}
+
+type LenkaConfig struct {
+	Endpoint          string  `toml:"endpoint"`
+	TimeoutMs         int     `toml:"timeout_ms"`
+	HistoryTurns      int     `toml:"history_turns"`
+	MaxNewTokens      int     `toml:"max_new_tokens"`
+	Temperature       float64 `toml:"temperature"`
+	TopP              float64 `toml:"top_p"`
+	TopK              int     `toml:"top_k"`
+	RepetitionPenalty float64 `toml:"repetition_penalty"`
+	NoRepeatNgramSize int     `toml:"no_repeat_ngram_size"`
+	SchizoProb        float64 `toml:"schizo_prob"`
+	SchizoTemp        float64 `toml:"schizo_temp"`
+	FallbackToVocab   bool    `toml:"fallback_to_vocab"`
+}
+
 func Default() Config {
 	return Config{
 		Bot: BotConfig{
@@ -105,6 +127,24 @@ func Default() Config {
 		Logging: LoggingConfig{
 			Enabled: false,
 			File:    "logs.bot",
+		},
+		Dataset: DatasetConfig{
+			Enabled: false,
+			File:    "dataset.jsonl",
+		},
+		Lenka: LenkaConfig{
+			Endpoint:          "http://127.0.0.1:8000/generate",
+			TimeoutMs:         5000,
+			HistoryTurns:      3,
+			MaxNewTokens:      40,
+			Temperature:       1.1,
+			TopP:              0.92,
+			TopK:              40,
+			RepetitionPenalty: 1.18,
+			NoRepeatNgramSize: 2,
+			SchizoProb:        0.12,
+			SchizoTemp:        1.35,
+			FallbackToVocab:   true,
 		},
 	}
 }
@@ -166,8 +206,40 @@ func (c *Config) applyEnvAndNormalize() {
 		c.Storage.LocalDictsDir = "local_dicts"
 	}
 	c.Logging.File = strings.TrimSpace(c.Logging.File)
+	c.Dataset.File = strings.TrimSpace(c.Dataset.File)
+	if c.Dataset.File == "" {
+		c.Dataset.File = "dataset.jsonl"
+	}
 	if c.RateLimit.WindowSeconds <= 0 {
 		c.RateLimit.WindowSeconds = 60
+	}
+	c.Lenka.Endpoint = strings.TrimSpace(c.Lenka.Endpoint)
+	if c.Lenka.Endpoint == "" {
+		c.Lenka.Endpoint = "http://127.0.0.1:8000/generate"
+	}
+	if c.Lenka.TimeoutMs == 0 {
+		c.Lenka.TimeoutMs = 5000
+	}
+	if c.Lenka.HistoryTurns == 0 {
+		c.Lenka.HistoryTurns = 3
+	}
+	if c.Lenka.MaxNewTokens == 0 {
+		c.Lenka.MaxNewTokens = 40
+	}
+	if c.Lenka.Temperature == 0 {
+		c.Lenka.Temperature = 1.1
+	}
+	if c.Lenka.TopP == 0 {
+		c.Lenka.TopP = 0.92
+	}
+	if c.Lenka.TopK == 0 {
+		c.Lenka.TopK = 40
+	}
+	if c.Lenka.RepetitionPenalty == 0 {
+		c.Lenka.RepetitionPenalty = 1.18
+	}
+	if c.Lenka.SchizoTemp == 0 {
+		c.Lenka.SchizoTemp = 1.35
 	}
 }
 
@@ -190,11 +262,27 @@ func (c *Config) Validate() error {
 	if c.RateLimit.HardLimit > 0 && c.RateLimit.SoftLimit > c.RateLimit.HardLimit {
 		return errors.New("rate_limit.soft_limit must be <= rate_limit.hard_limit")
 	}
+	if c.Lenka.TimeoutMs < 0 {
+		return errors.New("lenka.timeout_ms must be >= 0")
+	}
+	if c.Lenka.HistoryTurns < 0 {
+		return errors.New("lenka.history_turns must be >= 0")
+	}
+	if c.Lenka.MaxNewTokens < 0 {
+		return errors.New("lenka.max_new_tokens must be >= 0")
+	}
+	if c.Lenka.SchizoProb < 0 || c.Lenka.SchizoProb > 1 {
+		return errors.New("lenka.schizo_prob must be between 0 and 1")
+	}
 	return nil
 }
 
 func (c *Config) TypingDelay() time.Duration {
 	return time.Duration(c.Behavior.TypingDelayMs) * time.Millisecond
+}
+
+func (c *Config) LenkaTimeout() time.Duration {
+	return time.Duration(c.Lenka.TimeoutMs) * time.Millisecond
 }
 
 func (c *Config) RateWindow() time.Duration {

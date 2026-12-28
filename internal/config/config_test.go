@@ -46,6 +46,68 @@ responses = ["hi"]
 	if cfg.Logging.Enabled || cfg.Logging.File != "logs.bot" {
 		t.Fatalf("unexpected default logging config: %+v", cfg.Logging)
 	}
+	if cfg.Lenka.Endpoint != "http://127.0.0.1:8000/generate" || cfg.Lenka.HistoryTurns != 3 || !cfg.Lenka.FallbackToVocab {
+		t.Fatalf("unexpected default lenka config: %+v", cfg.Lenka)
+	}
+	if cfg.Dataset.Enabled || cfg.Dataset.File != "dataset.jsonl" {
+		t.Fatalf("unexpected default dataset config: %+v", cfg.Dataset)
+	}
+}
+
+func TestLoadDatasetConfig(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	content := `
+[console]
+enabled = true
+
+[dataset]
+enabled = true
+file = "data/live.jsonl"
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if !cfg.Dataset.Enabled || cfg.Dataset.File != "data/live.jsonl" {
+		t.Fatalf("unexpected dataset config: %+v", cfg.Dataset)
+	}
+}
+
+func TestLoadLenkaConfig(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	content := `
+[console]
+enabled = true
+
+[bot]
+engine = "lenkaV1"
+
+[lenka]
+endpoint = "http://127.0.0.1:9000/generate"
+timeout_ms = 2500
+history_turns = 5
+max_new_tokens = 32
+temperature = 1.25
+schizo_prob = 0.25
+fallback_to_vocab = false
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if cfg.Lenka.Endpoint != "http://127.0.0.1:9000/generate" || cfg.Lenka.TimeoutMs != 2500 || cfg.Lenka.HistoryTurns != 5 || cfg.Lenka.MaxNewTokens != 32 || cfg.Lenka.Temperature != 1.25 || cfg.Lenka.SchizoProb != 0.25 || cfg.Lenka.FallbackToVocab {
+		t.Fatalf("unexpected lenka config: %+v", cfg.Lenka)
+	}
 }
 
 func TestLoadLoggingToggle(t *testing.T) {

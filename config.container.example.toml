@@ -1,0 +1,59 @@
+[tokens]
+telegram = ""
+discord = ""
+
+[bot]
+info = "Lenka bot"
+engine = "lenkaV1"
+command_prefix = "/"
+names = ["Лена", "Леночка"]
+responses = ["ч", "чо", "а?"]
+case_insensitive_names = true
+
+[behavior]
+typing_delay_ms = 2000
+random_reply_every = 200
+recent_history_size = 15
+learn_blocklist = ["http://", "https://", "@"]
+
+[rate_limit]
+soft_limit = 50
+hard_limit = 80
+window_seconds = 60
+
+[telegram]
+debug = false
+
+[discord]
+guild_id = ""
+register_commands = true
+
+[storage]
+vocabulary_path = "/app/data/vocabulary.bot"
+neglected_path = "/app/data/neglected.bot"
+local_dicts_dir = "/app/data/local_dicts"
+
+[logging]
+enabled = false
+file = "/app/data/logs.bot"
+
+[dataset]
+enabled = true
+file = "/app/data/dataset.jsonl"
+
+[console]
+enabled = false
+
+[lenka]
+endpoint = "http://llama:8081/completion"
+timeout_ms = 5000
+history_turns = 3
+max_new_tokens = 40
+temperature = 0.85
+top_p = 0.88
+top_k = 40
+repetition_penalty = 1.18
+no_repeat_ngram_size = 2
+schizo_prob = 0.12
+schizo_temp = 1.35
+fallback_to_vocab = true

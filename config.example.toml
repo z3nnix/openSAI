@@ -8,7 +8,7 @@ discord = ""
 
 [bot]
 info = "This bot really likes burgers"
-engine = "embeddingsV1" # stupidV1 | embeddingsV1
+engine = "embeddingsV1" # stupidV1 | embeddingsV1 | lenkaV1
 command_prefix = "/"
 names = ["Burger", "SuperBot"]
 responses = ["what?", "where is a burger?"]
@@ -43,3 +43,21 @@ file = "logs.bot"
 
 [console]
 enabled = false # Local stdin/stdout mode for testing without network tokens
+
+[dataset]
+enabled = false
+file = "dataset.jsonl"
+
+[lenka]
+endpoint = "http://127.0.0.1:8000/generate"
+timeout_ms = 5000
+history_turns = 3
+max_new_tokens = 40
+temperature = 1.1
+top_p = 0.92
+top_k = 40
+repetition_penalty = 1.18
+no_repeat_ngram_size = 2
+schizo_prob = 0.12
+schizo_temp = 1.35
+fallback_to_vocab = true

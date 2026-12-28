@@ -119,9 +119,15 @@ func (a *Adapter) toIncoming(m *tgbotapi.Message) transport.IncomingMessage {
 	}
 
 	isReplyToBot := false
-	if m.ReplyToMessage != nil && m.ReplyToMessage.From != nil {
-		if m.ReplyToMessage.From.ID == a.api.Self.ID || m.ReplyToMessage.From.UserName == a.api.Self.UserName {
-			isReplyToBot = true
+	replyToMessageID := ""
+	replyToText := ""
+	if m.ReplyToMessage != nil {
+		replyToMessageID = strconv.Itoa(m.ReplyToMessage.MessageID)
+		replyToText = m.ReplyToMessage.Text
+		if m.ReplyToMessage.From != nil {
+			if m.ReplyToMessage.From.ID == a.api.Self.ID || m.ReplyToMessage.From.UserName == a.api.Self.UserName {
+				isReplyToBot = true
+			}
 		}
 	}
 
@@ -163,6 +169,8 @@ func (a *Adapter) toIncoming(m *tgbotapi.Message) transport.IncomingMessage {
 		ChatID:             chatID,
 		ChatKey:            platformName + ":" + chatID,
 		MessageID:          strconv.Itoa(m.MessageID),
+		ReplyToMessageID:   replyToMessageID,
+		ReplyToText:        replyToText,
 		SenderID:           senderID,
 		SenderName:         senderName,
 		Text:               m.Text,

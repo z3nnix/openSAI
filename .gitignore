@@ -1,5 +1,7 @@
 *.bot
+*.jsonl
 /bot
 /bot/*
 .env
 config.toml
+Lenka-LM

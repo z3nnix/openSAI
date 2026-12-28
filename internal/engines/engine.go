@@ -24,6 +24,21 @@ type Engine interface {
 	Process(msg transport.IncomingMessage) (Reply, bool)
 }
 
+type LenkaOptions struct {
+	Endpoint          string
+	Timeout           time.Duration
+	HistoryTurns      int
+	MaxNewTokens      int
+	Temperature       float64
+	TopP              float64
+	TopK              int
+	RepetitionPenalty float64
+	NoRepeatNgramSize int
+	SchizoProb        float64
+	SchizoTemp        float64
+	FallbackToVocab   bool
+}
+
 type Deps struct {
 	Names           map[string]bool
 	Responses       []string
@@ -33,6 +48,7 @@ type Deps struct {
 	RandomEvery     int
 	HistorySize     int
 	CaseInsensitive bool
+	Lenka           LenkaOptions
 }
 
 type SharedState struct {
@@ -349,7 +365,9 @@ func New(name string, deps Deps) (Engine, error) {
 		return NewStupidV1(deps), nil
 	case "embeddingsv1", "embeddings":
 		return NewEmbeddingsV1(deps), nil
+	case "lenkav1", "lenka":
+		return NewLenkaV1(deps), nil
 	default:
-		return nil, fmt.Errorf("unknown engine %q (available: stupidV1, embeddingsV1)", name)
+		return nil, fmt.Errorf("unknown engine %q (available: stupidV1, embeddingsV1, lenkaV1)", name)
 	}
 }

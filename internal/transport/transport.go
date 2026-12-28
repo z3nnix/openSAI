@@ -18,12 +18,14 @@ type FetchStats struct {
 }
 
 type IncomingMessage struct {
-	Platform        string
-	ChatID          string
-	ChatKey         string
-	MessageID       string
-	SenderID        string
-	SenderName      string
+	Platform           string
+	ChatID             string
+	ChatKey            string
+	MessageID          string
+	ReplyToMessageID   string
+	ReplyToText        string
+	SenderID           string
+	SenderName         string
 	Text               string
 	TextWithoutMention string
 	Timestamp          time.Time

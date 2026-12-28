@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"OpenSAI/internal/collector"
 	"OpenSAI/internal/engines"
 	"OpenSAI/internal/transport"
 )
@@ -16,6 +17,8 @@ type Router struct {
 	registry      *Registry
 	engine        engines.Engine
 	limiter       *RateLimiter
+	collector     collector.Collector
+	isNeglected   func(chatKey string) bool
 }
 
 func NewRouter(startTime time.Time, commandPrefix string, registry *Registry, engine engines.Engine, limiter *RateLimiter) *Router {
@@ -29,6 +32,11 @@ func NewRouter(startTime time.Time, commandPrefix string, registry *Registry, en
 		engine:        engine,
 		limiter:       limiter,
 	}
+}
+
+func (r *Router) SetCollector(c collector.Collector, isNeglected func(chatKey string) bool) {
+	r.collector = c
+	r.isNeglected = isNeglected
 }
 
 func (r *Router) Handlers() transport.Handlers {
@@ -71,6 +79,8 @@ func (r *Router) HandleMessage(ctx context.Context, adapter transport.Adapter, m
 		return
 	}
 
+	r.recordIncoming(adapter, msg)
+
 	reply, shouldReply := r.engine.Process(msg)
 	if !shouldReply {
 		return
@@ -94,6 +104,62 @@ func (r *Router) HandleMessage(ctx context.Context, adapter transport.Adapter, m
 	}
 	if err := resp.Reply(ctx, out); err != nil {
 		log.Printf("[%s] send reply failed: %v", adapter.Name(), err)
+		return
+	}
+
+	r.recordOutgoing(adapter, msg, out)
+}
+
+func (r *Router) recordIncoming(adapter transport.Adapter, msg transport.IncomingMessage) {
+	if r.collector == nil {
+		return
+	}
+	if r.isNeglected != nil && r.isNeglected(msg.ChatKey) {
+		return
+	}
+	recordText := msg.Text
+	if msg.IsDirectMention {
+		recordText = strings.TrimSpace(msg.TextWithoutMention)
+	}
+	if recordText == "" {
+		return
+	}
+	ts := msg.Timestamp
+	if ts.IsZero() {
+		ts = time.Now()
+	}
+	if err := r.collector.Append(collector.Record{
+		TS:        ts.Unix(),
+		Platform:  adapter.Name(),
+		ChatKey:   msg.ChatKey,
+		MsgID:     msg.MessageID,
+		ReplyToID: msg.ReplyToMessageID,
+		SenderID:  msg.SenderID,
+		IsBot:     false,
+		Text:      recordText,
+	}); err != nil {
+		log.Printf("[%s] dataset append incoming failed: %v", adapter.Name(), err)
+	}
+}
+
+func (r *Router) recordOutgoing(adapter transport.Adapter, msg transport.IncomingMessage, out transport.OutgoingMessage) {
+	if r.collector == nil {
+		return
+	}
+	if r.isNeglected != nil && r.isNeglected(msg.ChatKey) {
+		return
+	}
+	if err := r.collector.Append(collector.Record{
+		TS:        time.Now().Unix(),
+		Platform:  adapter.Name(),
+		ChatKey:   msg.ChatKey,
+		ReplyToID: out.ReplyToMessageID,
+		SenderID:  adapter.BotUsername(),
+		IsBot:     true,
+		Text:      out.Text,
+		Engine:    r.engine.Name(),
+	}); err != nil {
+		log.Printf("[%s] dataset append outgoing failed: %v", adapter.Name(), err)
 	}
 }
 

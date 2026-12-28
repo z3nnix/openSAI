@@ -1,0 +1,28 @@
+FROM docker.io/library/debian:trixie-slim
+
+ARG LLAMA_TAG=b13749
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    libgomp1 \
+    libstdc++6 \
+    && mkdir -p /opt/llama /models \
+    && curl -fL -o /tmp/llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-bin-ubuntu-x64.tar.gz" \
+    && tar -xzf /tmp/llama.tar.gz --strip-components=1 -C /opt/llama \
+    && rm -f /tmp/llama.tar.gz \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV LD_LIBRARY_PATH=/opt/llama
+ENV LENKA_MODEL=Lenka-Smol-v1.0-F16.gguf
+ENV LENKA_THREADS=4
+ENV LENKA_CTX=512
+ENV LENKA_PORT=8081
+
+EXPOSE 8081
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${LENKA_PORT}/health" || exit 1
+
+ENTRYPOINT ["/bin/sh", "-c", "exec /opt/llama/llama-server -m /models/${LENKA_MODEL} --host 0.0.0.0 --port ${LENKA_PORT} -c ${LENKA_CTX} -t ${LENKA_THREADS}"]

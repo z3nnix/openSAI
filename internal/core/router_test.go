@@ -5,9 +5,20 @@ import (
 	"testing"
 	"time"
 
+	"OpenSAI/internal/collector"
 	"OpenSAI/internal/engines"
 	"OpenSAI/internal/transport"
 )
+
+type mockCollector struct {
+	records []collector.Record
+}
+
+func (c *mockCollector) Append(rec collector.Record) error {
+	c.records = append(c.records, rec)
+	return nil
+}
+func (c *mockCollector) Close() error { return nil }
 
 type mockStore struct {
 	neglected map[string]bool
@@ -131,5 +142,74 @@ func TestRateLimiter(t *testing.T) {
 	}
 	if delay, ok := rl.Allow(now.Add(2 * time.Second)); !ok || delay != 0 {
 		t.Fatalf("after window: expected reset, got ok=%v delay=%v", ok, delay)
+	}
+}
+
+func TestRouterDatasetCollector(t *testing.T) {
+	st := &mockStore{neglected: map[string]bool{"discord:ignored": true}, count: 1}
+	start := time.Now().Add(-10 * time.Second)
+	eng := engines.NewStupidV1(engines.Deps{
+		Names:           map[string]bool{"лена": true},
+		Responses:       []string{"чо"},
+		Store:           st,
+		CommandPrefix:   "/",
+		CaseInsensitive: true,
+	})
+	col := &mockCollector{}
+	router := NewRouter(start, "/", NewRegistry(), eng, NewRateLimiter(50, 80, time.Minute))
+	router.SetCollector(col, st.IsNeglected)
+	adapter := &mockAdapter{name: "discord", username: "lenka"}
+
+	resp := &mockResponder{}
+	router.HandleMessage(context.Background(), adapter, transport.IncomingMessage{
+		Platform:         "discord",
+		ChatKey:          "discord:1",
+		MessageID:        "m1",
+		ReplyToMessageID: "m0",
+		SenderID:         "u1",
+		Text:             "привет всем",
+		Timestamp:        time.Now(),
+	}, resp)
+
+	router.HandleMessage(context.Background(), adapter, transport.IncomingMessage{
+		Platform:  "discord",
+		ChatKey:   "discord:ignored",
+		MessageID: "m2",
+		SenderID:  "u2",
+		Text:      "секрет",
+		Timestamp: time.Now(),
+	}, resp)
+
+	router.HandleMessage(context.Background(), adapter, transport.IncomingMessage{
+		Platform:  "discord",
+		ChatKey:   "discord:1",
+		MessageID: "m3",
+		SenderID:  "u1",
+		Text:      "/fetch",
+		Timestamp: time.Now(),
+	}, resp)
+
+	router.HandleMessage(context.Background(), adapter, transport.IncomingMessage{
+		Platform:           "discord",
+		ChatKey:            "discord:1",
+		MessageID:          "m4",
+		SenderID:           "u1",
+		Text:               "<@123> эй",
+		TextWithoutMention: "эй",
+		IsDirectMention:    true,
+		Timestamp:          time.Now(),
+	}, resp)
+
+	if len(col.records) != 3 {
+		t.Fatalf("expected 3 collected records, got %d: %+v", len(col.records), col.records)
+	}
+	if col.records[0].Text != "привет всем" || col.records[0].ReplyToID != "m0" || col.records[0].IsBot {
+		t.Fatalf("unexpected record 0: %+v", col.records[0])
+	}
+	if col.records[1].Text != "эй" || col.records[1].MsgID != "m4" {
+		t.Fatalf("unexpected record 1: %+v", col.records[1])
+	}
+	if col.records[2].Text != "чо" || !col.records[2].IsBot || col.records[2].ReplyToID != "m4" || col.records[2].Engine != "StupidV1" {
+		t.Fatalf("unexpected record 2: %+v", col.records[2])
 	}
 }

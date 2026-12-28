@@ -1,0 +1,35 @@
+services:
+  llama:
+    build:
+      context: .
+      dockerfile: Containerfile.llama
+    image: localhost/lenka-llama:b13749
+    container_name: lenka-llama
+    environment:
+      LENKA_MODEL: Lenka-Smol-v1.0-F16.gguf
+      LENKA_THREADS: "4"
+      LENKA_CTX: "512"
+      LENKA_PORT: "8081"
+    volumes:
+      - ./models:/models:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  bot:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: localhost/opensai-bot:latest
+    container_name: opensai-bot
+    depends_on:
+      llama:
+        condition: service_healthy
+    volumes:
+      - ./config.toml:/app/config.toml:ro
+      - ./data:/app/data
+    restart: unless-stopped

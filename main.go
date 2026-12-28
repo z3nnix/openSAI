@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"OpenSAI/internal/collector"
 	"OpenSAI/internal/config"
 	"OpenSAI/internal/core"
 	"OpenSAI/internal/engines"
@@ -55,6 +56,20 @@ func main() {
 		RandomEvery:     cfg.Behavior.RandomReplyEvery,
 		HistorySize:     cfg.Behavior.RecentHistorySize,
 		CaseInsensitive: cfg.Bot.CaseInsensitiveNames,
+		Lenka: engines.LenkaOptions{
+			Endpoint:          cfg.Lenka.Endpoint,
+			Timeout:           cfg.LenkaTimeout(),
+			HistoryTurns:      cfg.Lenka.HistoryTurns,
+			MaxNewTokens:      cfg.Lenka.MaxNewTokens,
+			Temperature:       cfg.Lenka.Temperature,
+			TopP:              cfg.Lenka.TopP,
+			TopK:              cfg.Lenka.TopK,
+			RepetitionPenalty: cfg.Lenka.RepetitionPenalty,
+			NoRepeatNgramSize: cfg.Lenka.NoRepeatNgramSize,
+			SchizoProb:        cfg.Lenka.SchizoProb,
+			SchizoTemp:        cfg.Lenka.SchizoTemp,
+			FallbackToVocab:   cfg.Lenka.FallbackToVocab,
+		},
 	})
 	if err != nil {
 		log.Fatalf("engine init error: %v", err)
@@ -67,6 +82,20 @@ func main() {
 
 	limiter := core.NewRateLimiter(cfg.RateLimit.SoftLimit, cfg.RateLimit.HardLimit, cfg.RateWindow())
 	router := core.NewRouter(startTime, cfg.Bot.CommandPrefix, registry, engine, limiter)
+
+	if cfg.Dataset.Enabled && cfg.Dataset.File != "" {
+		col, err := collector.NewJSONL(cfg.Dataset.File, cfg.Behavior.LearnBlocklist)
+		if err != nil {
+			log.Fatalf("dataset init error: %v", err)
+		}
+		defer func() {
+			if err := col.Close(); err != nil {
+				log.Printf("dataset close error: %v", err)
+			}
+		}()
+		router.SetCollector(col, st.IsNeglected)
+		log.Printf("collecting dataset to %s", cfg.Dataset.File)
+	}
 
 	adapters, err := buildAdapters(cfg)
 	if err != nil {

@@ -154,8 +154,19 @@ func (a *Adapter) syncSlashCommands(s *discordgo.Session, specs []transport.Comm
 
 func (a *Adapter) messageFromCreate(s *discordgo.Session, m *discordgo.MessageCreate, botID string) transport.IncomingMessage {
 	isReplyToBot := false
-	if m.ReferencedMessage != nil && m.ReferencedMessage.Author != nil && botID != "" {
-		isReplyToBot = m.ReferencedMessage.Author.ID == botID
+	replyToMessageID := ""
+	replyToText := ""
+	if m.MessageReference != nil {
+		replyToMessageID = m.MessageReference.MessageID
+	}
+	if m.ReferencedMessage != nil {
+		if replyToMessageID == "" {
+			replyToMessageID = m.ReferencedMessage.ID
+		}
+		replyToText = m.ReferencedMessage.Content
+		if m.ReferencedMessage.Author != nil && botID != "" {
+			isReplyToBot = m.ReferencedMessage.Author.ID == botID
+		}
 	}
 
 	isDirectMention := false
@@ -184,12 +195,14 @@ func (a *Adapter) messageFromCreate(s *discordgo.Session, m *discordgo.MessageCr
 	}
 
 	return transport.IncomingMessage{
-		Platform:        platformName,
-		ChatID:          m.ChannelID,
-		ChatKey:         platformName + ":" + m.ChannelID,
-		MessageID:       m.ID,
-		SenderID:        m.Author.ID,
-		SenderName:      m.Author.Username,
+		Platform:           platformName,
+		ChatID:             m.ChannelID,
+		ChatKey:            platformName + ":" + m.ChannelID,
+		MessageID:          m.ID,
+		ReplyToMessageID:   replyToMessageID,
+		ReplyToText:        replyToText,
+		SenderID:           m.Author.ID,
+		SenderName:         m.Author.Username,
 		Text:               m.Content,
 		TextWithoutMention: textWithoutMention,
 		Timestamp:          ts,

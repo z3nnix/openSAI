@@ -33,7 +33,7 @@ func TestRegistryRejectsRemovedSML(t *testing.T) {
 	if _, err := New("smlV1", Deps{}); err == nil {
 		t.Fatal("expected smlV1 to be removed from registry")
 	}
-	for _, name := range []string{"stupidV1", "embeddingsV1"} {
+	for _, name := range []string{"stupidV1", "embeddingsV1", "lenkaV1"} {
 		if _, err := New(name, Deps{}); err != nil {
 			t.Fatalf("expected %s to be registered: %v", name, err)
 		}
